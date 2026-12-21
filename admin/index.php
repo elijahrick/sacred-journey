@@ -13,7 +13,7 @@ session_set_cookie_params([
 ]);
 session_start();
 
-const CONTENT_KINDS = ['article', 'daily_bread', 'quiz', 'wallpaper'];
+const CONTENT_KINDS = ['article', 'daily_bread', 'quiz', 'wallpaper', 'music'];
 
 function h($value): string
 {
@@ -400,7 +400,7 @@ try {
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
 
-        $kindLabels = ['article' => 'Articles', 'daily_bread' => 'Daily Bread', 'quiz' => 'Quiz', 'wallpaper' => 'Wallpapers'];
+        $kindLabels = ['article' => 'Articles', 'daily_bread' => 'Daily Bread', 'quiz' => 'Quiz', 'wallpaper' => 'Wallpapers', 'music' => 'Music'];
         $html = '<h1>Content</h1><p class="note">Everything shown in the app Library.</p>';
         $html .= '<div class="chips"><a class="chip' . ($kind === '' ? ' on' : '') . '" href="index.php?page=content">All</a>';
         foreach ($kindLabels as $k => $label) {
@@ -448,7 +448,7 @@ try {
         $html .= '<form method="post" action="index.php">' . csrf_field();
         $html .= '<input type="hidden" name="action" value="content_save">';
         $html .= '<input type="hidden" name="id" value="' . (int)$item['id'] . '">';
-        $kindLabels = ['article' => 'Article', 'daily_bread' => 'Daily Bread', 'quiz' => 'Quiz question', 'wallpaper' => 'Wallpaper'];
+        $kindLabels = ['article' => 'Article', 'daily_bread' => 'Daily Bread', 'quiz' => 'Quiz question', 'wallpaper' => 'Wallpaper', 'music' => 'Music track'];
         $languages = ['en' => 'English', 'te' => 'Telugu', 'hi' => 'Hindi', 'ta' => 'Tamil', 'ml' => 'Malayalam', 'kn' => 'Kannada', 'mr' => 'Marathi', 'bn' => 'Bengali', 'pa' => 'Punjabi', 'or' => 'Odia', 'gu' => 'Gujarati', 'as' => 'Assamese', 'ur' => 'Urdu'];
         $html .= '<div class="row"><div><label for="kind">Type</label><select id="kind" name="kind">';
         foreach ($kindLabels as $k => $label) {
@@ -462,7 +462,11 @@ try {
         $html .= '</select></div>';
         $html .= '<div><label for="category">Category</label>'
             . '<input id="category" name="category" value="' . h($item['category']) . '" maxlength="120"></div></div>';
-        $html .= '<label for="title">Title</label>'
+        $html .= '<p class="note" id="music-help" style="display:none">Peaceful Sleeping Music track: '
+            . 'Title is the track name. Body must be the audio file URL (mp3 link). '
+            . 'Image URL is the cover image. Duration or category goes in the field below the body. '
+            . 'Publish to show it in the app Music player.</p>';
+        $html .= '<label for="title" id="title-label">Title</label>'
             . '<input id="title" name="title" value="' . h($item['title']) . '" maxlength="255" required>';
         $html .= '<label for="slug">Link name (auto filled from title)</label>'
             . '<input id="slug" name="slug" value="' . h($item['slug']) . '" maxlength="191" required>'
@@ -470,11 +474,11 @@ try {
             . 't.addEventListener("input",function(){if(g.dataset.touched)return;'
             . 'g.value=t.value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");});'
             . 'g.addEventListener("input",function(){g.dataset.touched="1";});</script>';
-        $html .= '<label for="body">Body</label>'
+        $html .= '<label for="body" id="body-label">Body</label>'
             . '<textarea id="body" name="body" rows="10">' . h($item['body']) . '</textarea>';
-        $html .= '<label for="reference">Bible reference</label>'
+        $html .= '<label for="reference" id="reference-label">Bible reference</label>'
             . '<input id="reference" name="reference" value="' . h($item['reference']) . '" maxlength="255">';
-        $html .= '<label for="image_url">Image URL</label>'
+        $html .= '<label for="image_url" id="image-label">Image URL</label>'
             . '<input id="image_url" name="image_url" value="' . h($item['image_url']) . '" maxlength="1024">';
         $html .= '<div class="row"><div><label for="sort_order">Sort order</label>'
             . '<input id="sort_order" name="sort_order" type="number" value="' . h($item['sort_order']) . '"></div>';
@@ -482,6 +486,14 @@ try {
         $html .= '<div class="toggle"><input id="published" name="published" type="checkbox" value="1"'
             . ((int)$item['published'] === 1 ? ' checked' : '') . '>'
             . '<label for="published">Publish in the app</label></div>';
+        $html .= '<script>(function(){var k=document.getElementById("kind");'
+            . 'function upd(){var m=k.value==="music";'
+            . 'document.getElementById("music-help").style.display=m?"block":"none";'
+            . 'document.getElementById("title-label").textContent=m?"Track name":"Title";'
+            . 'document.getElementById("body-label").textContent=m?"Audio file URL (mp3 link)":"Body";'
+            . 'document.getElementById("reference-label").textContent=m?"Duration or category (example: 10 min, Sleep)":"Bible reference";'
+            . 'document.getElementById("image-label").textContent=m?"Cover image URL":"Image URL";}'
+            . 'k.addEventListener("change",upd);upd();})();</script>';
         $html .= '<button class="full" type="submit">Save</button></form></div>';
         layout($id > 0 ? 'Edit content' : 'New content', $html);
     }

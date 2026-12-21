@@ -17,7 +17,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
 }
 
 const SYNC_TYPES = ['bookmark', 'note', 'journal', 'prayer_journal', 'church_note', 'streak', 'points', 'saved_article'];
-const CONTENT_KINDS = ['article', 'daily_bread', 'quiz', 'wallpaper'];
+const CONTENT_KINDS = ['article', 'daily_bread', 'quiz', 'wallpaper', 'music'];
 
 function json_out(array $data, int $status = 200): void
 {
