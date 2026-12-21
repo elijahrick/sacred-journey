@@ -128,10 +128,70 @@ function layout(string $title, string $content): void
 }
 
 if (config() === null) {
-    layout('Setup needed', '<div class="card"><h1>Setup needed</h1>'
-        . '<p>config.php is missing. Copy config.example.php to config.php on the server, '
-        . 'fill in the database values, import schema.sql, then reload this page. '
-        . 'See README.md for the exact Hostinger steps.</p></div>');
+    // One-time installer. Runs only while config.php is missing and requires
+    // the setup token whose sha256 hash is below. Writes config.php and
+    // creates the first admin, then this branch never runs again.
+    $setupTokenHash = 'ee52cca6da35e1db3ac1136fc2a8213a91a227088bcf45e4fd4fd15cc69e6e00';
+    $error = '';
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        csrf_check();
+        $token = trim((string)($_POST['setup_token'] ?? ''));
+        $dbHost = trim((string)($_POST['db_host'] ?? 'localhost')) ?: 'localhost';
+        $dbName = trim((string)($_POST['db_name'] ?? ''));
+        $dbUser = trim((string)($_POST['db_user'] ?? ''));
+        $dbPass = (string)($_POST['db_pass'] ?? '');
+        $adminUser = trim((string)($_POST['admin_username'] ?? ''));
+        $adminPass = (string)($_POST['admin_password'] ?? '');
+        if (!hash_equals($setupTokenHash, hash('sha256', $token))) {
+            $error = 'Invalid setup token.';
+        } elseif ($dbName === '' || $dbUser === '' || $dbPass === '' || $adminUser === '' || strlen($adminPass) < 8) {
+            $error = 'Fill every field. Admin password needs at least 8 characters.';
+        } else {
+            try {
+                $pdo = new PDO(
+                    'mysql:host=' . $dbHost . ';dbname=' . $dbName . ';charset=utf8mb4',
+                    $dbUser,
+                    $dbPass,
+                    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+                );
+                $stmt = $pdo->prepare(
+                    'INSERT INTO admin_users (username, password_hash) VALUES (:u, :p)
+                     ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash)'
+                );
+                $stmt->execute([':u' => $adminUser, ':p' => password_hash($adminPass, PASSWORD_DEFAULT)]);
+                $cfg = "<?php\nreturn [\n"
+                    . "    'db_host' => " . var_export($dbHost, true) . ",\n"
+                    . "    'db_name' => " . var_export($dbName, true) . ",\n"
+                    . "    'db_user' => " . var_export($dbUser, true) . ",\n"
+                    . "    'db_pass' => " . var_export($dbPass, true) . ",\n"
+                    . "    'jwt_secret' => " . var_export(bin2hex(random_bytes(32)), true) . ",\n"
+                    . "    'google_client_id' => '',\n"
+                    . "    'fcm_server_key' => '',\n"
+                    . "];\n";
+                if (file_put_contents(dirname(__DIR__) . '/config.php', $cfg, LOCK_EX) === false) {
+                    $error = 'Could not write config.php. Check folder permissions.';
+                } else {
+                    flash('Setup complete. Log in with your admin username and password.');
+                    redirect('login');
+                }
+            } catch (Throwable $e) {
+                $error = 'Database connection failed. Check the database values.';
+            }
+        }
+    }
+    $form = '<div class="card"><h1>Sacred Journey setup</h1>'
+        . '<p class="note">One-time setup. Enter the setup token, database values, and your admin login.</p>'
+        . ($error !== '' ? '<div class="flash">' . h($error) . '</div>' : '')
+        . '<form method="post" action="index.php">' . csrf_field()
+        . '<label>Setup token</label><input name="setup_token" type="password" required>'
+        . '<label>Database host</label><input name="db_host" value="localhost" required>'
+        . '<label>Database name</label><input name="db_name" required>'
+        . '<label>Database user</label><input name="db_user" required>'
+        . '<label>Database password</label><input name="db_pass" type="password" required>'
+        . '<label>Admin username</label><input name="admin_username" required>'
+        . '<label>Admin password</label><input name="admin_password" type="password" required>'
+        . '<button type="submit">Complete setup</button></form></div>';
+    layout('Setup', $form);
 }
 
 // Handle form posts.
