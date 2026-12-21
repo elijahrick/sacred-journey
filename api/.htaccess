@@ -1,0 +1,6 @@
+# Route every API request to the front controller.
+# Works in a subfolder, for example https://example.com/sacred-journey/api/health
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

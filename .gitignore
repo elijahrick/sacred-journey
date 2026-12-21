@@ -1,0 +1,2 @@
+# Real configuration holds database credentials and secrets. Never commit it.
+config.php
